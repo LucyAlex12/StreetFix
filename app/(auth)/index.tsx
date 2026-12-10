@@ -15,6 +15,8 @@ export default function Auth() {
   const [resetMode, setResetMode] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [resetOtp, setResetOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -29,12 +31,15 @@ export default function Auth() {
     setResetMode(false);
     setNewPassword('');
     setConfirmPassword('');
+    setResetOtp('');
+    setOtpSent(false);
     setSignup(value => !value);
   }
 
   async function submit() {
     if (resetMode) {
-      await updatePassword();
+      if (!otpSent) await sendRecoveryCode();
+      else await updatePassword();
       return;
     }
     setError('');
@@ -95,10 +100,33 @@ export default function Auth() {
     }
   }
 
+  async function sendRecoveryCode() {
+    setError('');
+    setNotice('');
+    if (!email.trim() || !email.includes('@')) {
+      setError('Enter the email address linked to your account.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+      if (recoveryError) throw recoveryError;
+      setOtpSent(true);
+      setNotice('If an account exists for this email, a password reset code has been sent. Check your inbox.');
+    } catch (e: any) {
+      setError(e?.message ?? 'Unable to send a reset code. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function updatePassword() {
     setError('');
     setNotice('');
-
+    if (!/^\\d{6}$/.test(resetOtp.trim())) {
+      setError('Enter the 6-digit code sent to your email.');
+      return;
+    }
     if (newPassword.length < 6) {
       setError('Your new password must be at least 6 characters.');
       return;
@@ -110,24 +138,24 @@ export default function Auth() {
 
     setBusy(true);
     try {
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      if (!session) {
-        throw new Error('To change your password without an email or verification code, you must already be signed in to this account. Sign in first, then update your password from your account settings.');
-      }
-      if (session.user.email?.toLowerCase() !== email.trim().toLowerCase()) {
-        throw new Error('The email address must match the account currently signed in.');
-      }
+      const { error: verifyError } = await supabase.auth.verifyOtp({
+        email: email.trim().toLowerCase(),
+        token: resetOtp.trim(),
+        type: 'recovery',
+      });
+      if (verifyError) throw verifyError;
 
       const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
       if (updateError) throw updateError;
-      setNotice('Your password has been updated successfully.');
+      setNotice('Your password has been updated successfully. You can now sign in.');
       setResetMode(false);
+      setOtpSent(false);
+      setResetOtp('');
       setNewPassword('');
       setConfirmPassword('');
       setPassword('');
     } catch (e: any) {
-      setError(e?.message ?? 'Unable to update your password. Please try again.');
+      setError(e?.message ?? 'Unable to update your password. Check the code and try again.');
     } finally {
       setBusy(false);
     }
@@ -169,7 +197,15 @@ export default function Auth() {
           editable={!busy}
         />}
 
-        {resetMode && <>
+        {resetMode && otpSent && <TextInput
+          style={s.input}
+          placeholder="6-digit email verification code"
+          keyboardType="number-pad"
+          value={resetOtp}
+          onChangeText={value => { setResetOtp(value); setError(''); }}
+          editable={!busy}
+        />}
+        {resetMode && otpSent && <>
           <TextInput
             style={s.input}
             placeholder="New password (minimum 6 characters)"
@@ -203,10 +239,10 @@ export default function Auth() {
           disabled={busy}
           accessibilityRole="button"
         >
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>{resetMode ? 'Update password' : signup ? 'Create account' : 'Sign in'}</Text>}
+          {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>{resetMode ? (otpSent ? 'Update password' : 'Send reset code') : signup ? 'Create account' : 'Sign in'}</Text>}
         </Pressable>
 
-        <Pressable onPress={() => { if (resetMode) { setResetMode(false); setNewPassword(''); setConfirmPassword(''); setError(''); setNotice(''); } else switchMode(); }} disabled={busy} hitSlop={10} style={s.toggleButton} accessibilityRole="button">
+        <Pressable onPress={() => { if (resetMode) { setResetMode(false); setOtpSent(false); setResetOtp(''); setNewPassword(''); setConfirmPassword(''); setError(''); setNotice(''); } else switchMode(); }} disabled={busy} hitSlop={10} style={s.toggleButton} accessibilityRole="button">
           <Text style={s.toggle}>{resetMode ? 'Back to sign in' : signup ? 'Already have an account? Sign in' : 'New to StreetFix? Create an account'}</Text>
         </Pressable>
       </View>
