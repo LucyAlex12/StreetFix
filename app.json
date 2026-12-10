@@ -1,0 +1,1 @@
+{"expo":{"name":"StreetFix","slug":"streetfix","scheme":"streetfix","version":"1.0.0","orientation":"portrait","userInterfaceStyle":"light","plugins":["expo-router","expo-image-picker","expo-location"],"experiments":{"typedRoutes":true},"android":{"package":"com.lucy.streetfix","permissions":["ACCESS_FINE_LOCATION","ACCESS_COARSE_LOCATION"]}}}
