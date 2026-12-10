@@ -15,6 +15,7 @@ const categories = [
 ];
 
 export default function NewReport() {
+  const locationStatus = 'Location permission requested on submit';
   const [category,setCategory]=useState('Potholes');
   const [description,setDescription]=useState('');
   const [address,setAddress]=useState('');
@@ -47,7 +48,7 @@ export default function NewReport() {
 
   return (
     <ScrollView style={s.page} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-      <ImageBackground source={{uri:'https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=1200&q=85'}} imageStyle={s.bannerImage} style={s.banner}>
+      <ImageBackground source={{uri:'https://upload.wikimedia.org/wikipedia/commons/f/f9/A_mud_filled_pothole_on_a_road_in_Lagos%2C_Nigeria.jpg'}} imageStyle={s.bannerImage} style={s.banner}>
         <View style={s.bannerShade}/>
         <View style={s.bannerContent}><View style={s.bannerPill}><Ionicons name="camera-outline" size={13} color="#fff"/><Text style={s.bannerPillText}>COMMUNITY REPORT</Text></View><Text style={s.bannerTitle}>Let's fix what{ '\n' }needs fixing.</Text><Text style={s.bannerCopy}>A clear report is the first step towards real change.</Text></View>
       </ImageBackground>
