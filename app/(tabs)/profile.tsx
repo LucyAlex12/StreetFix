@@ -8,7 +8,7 @@ export default function Profile(){
  useEffect(()=>{supabase.auth.getUser().then(({data})=>{const value=data.user?.email??'Not signed in';setEmail(value);setInitial(value.charAt(0).toUpperCase());});Animated.timing(fade,{toValue:1,duration:600,useNativeDriver:true}).start();},[]);
  async function signOut(){const{error}=await supabase.auth.signOut();if(error)Alert.alert('Sign out failed',error.message);else setEmail('Not signed in');}
  return <Animated.ScrollView style={s.page} contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-  <ImageBackground source={{uri:'https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=1200&q=85'}} imageStyle={s.coverImage} style={s.cover}><View style={s.coverShade}/><Text style={s.coverBrand}>STREETFIX</Text><Text style={s.coverTitle}>Your voice.{ '\n' }Your community.</Text></ImageBackground>
+  <ImageBackground source={{uri:'https://upload.wikimedia.org/wikipedia/commons/8/87/Street_view_of_Lagos_street_.jpg'}} imageStyle={s.coverImage} style={s.cover}><View style={s.coverShade}/><Text style={s.coverBrand}>STREETFIX</Text><Text style={s.coverTitle}>Your voice.{ '\n' }Your community.</Text></ImageBackground>
   <Animated.View style={[s.profileCard,{opacity:fade}]}>
    <View style={s.avatar}><Text style={s.avatarText}>{initial}</Text></View>
    <Text style={s.profileTitle}>Your account</Text><Text style={s.email}>{email}</Text>
