@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Alert, ImageBackground, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 
 export default function Profile(){
+ const router=useRouter();
  const[email,setEmail]=useState('Not signed in');const[initial,setInitial]=useState('S');const fade=useRef(new Animated.Value(0)).current;
  useEffect(()=>{supabase.auth.getUser().then(({data})=>{const value=data.user?.email??'Not signed in';setEmail(value);setInitial(value.charAt(0).toUpperCase());});Animated.timing(fade,{toValue:1,duration:600,useNativeDriver:true}).start();},[]);
- async function signOut(){const{error}=await supabase.auth.signOut();if(error)Alert.alert('Sign out failed',error.message);else setEmail('Not signed in');}
+ async function signOut(){const{error}=await supabase.auth.signOut();if(error)Alert.alert('Sign out failed',error.message);else {setEmail('Not signed in');router.replace('/(auth)');}}
  return <Animated.ScrollView style={s.page} contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
   <ImageBackground source={{uri:'https://upload.wikimedia.org/wikipedia/commons/8/87/Street_view_of_Lagos_street_.jpg'}} imageStyle={s.coverImage} style={s.cover}><View style={s.coverShade}/><Text style={s.coverBrand}>STREETFIX</Text><Text style={s.coverTitle}>Your voice.{ '\n' }Your community.</Text></ImageBackground>
   <Animated.View style={[s.profileCard,{opacity:fade}]}>
