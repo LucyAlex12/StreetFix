@@ -1,0 +1,10 @@
+create extension if not exists pgcrypto;
+create table if not exists public.profiles(id uuid primary key references auth.users(id) on delete cascade,full_name text,phone text,created_at timestamptz not null default now());
+create table if not exists public.reports(id uuid primary key default gen_random_uuid(),ticket_code text unique not null,user_id uuid not null references auth.users(id) on delete cascade,category text not null check(category in ('Potholes','Waste','Drainage','Street Light','Water/Pipe','Road Damage','Other')),description text not null check(char_length(description) between 10 and 2000),address text,lga text,latitude double precision,longitude double precision,status text not null default 'Submitted' check(status in ('Submitted','Under Review','Verified by CDA','In Progress','Resolved','Rejected')),created_at timestamptz not null default now(),updated_at timestamptz not null default now());
+alter table public.profiles enable row level security;alter table public.reports enable row level security;
+create policy "Users read own profile" on public.profiles for select to authenticated using(id=auth.uid());
+create policy "Users insert own profile" on public.profiles for insert to authenticated with check(id=auth.uid());
+create policy "Users update own profile" on public.profiles for update to authenticated using(id=auth.uid()) with check(id=auth.uid());
+create policy "Users read own reports" on public.reports for select to authenticated using(user_id=auth.uid());
+create policy "Users create own reports" on public.reports for insert to authenticated with check(user_id=auth.uid() and status='Submitted');
+create index if not exists reports_user_created_idx on public.reports(user_id,created_at desc);create index if not exists reports_status_idx on public.reports(status);
