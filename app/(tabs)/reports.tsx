@@ -5,11 +5,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
 
 const visuals:Record<string,string>={
- 'Potholes':'https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=500&q=80',
- 'Waste':'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?w=500&q=80',
- 'Drainage':'https://images.unsplash.com/photo-1541919329513-35f7af297129?w=500&q=80',
- 'Street Light':'https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=500&q=80',
- 'Road Damage':'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=500&q=80'
+ 'Potholes':'https://upload.wikimedia.org/wikipedia/commons/f/f9/A_mud_filled_pothole_on_a_road_in_Lagos%2C_Nigeria.jpg',
+ 'Waste':'https://upload.wikimedia.org/wikipedia/commons/c/ce/Mushin_Market%2C_Lagos-Nigeria.jpg',
+ 'Drainage':'https://upload.wikimedia.org/wikipedia/commons/4/45/Flooded_road_in_Lagos.jpg',
+ 'Street Light':'https://upload.wikimedia.org/wikipedia/commons/8/87/Street_view_of_Lagos_street_.jpg',
+ 'Road Damage':'https://upload.wikimedia.org/wikipedia/commons/0/03/A_road_in_Mushin%2C_Lagos.jpg'
 };
 function ReportCard({item,index}:{item:any,index:number}){
  const y=useRef(new Animated.Value(18)).current;const opacity=useRef(new Animated.Value(0)).current;
