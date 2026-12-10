@@ -12,6 +12,9 @@ export default function Auth() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [resetMode, setResetMode] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -23,10 +26,17 @@ export default function Auth() {
   function switchMode() {
     setError('');
     setNotice('');
+    setResetMode(false);
+    setNewPassword('');
+    setConfirmPassword('');
     setSignup(value => !value);
   }
 
   async function submit() {
+    if (resetMode) {
+      await updatePassword();
+      return;
+    }
     setError('');
     setNotice('');
 
@@ -85,20 +95,39 @@ export default function Auth() {
     }
   }
 
-  async function resetPassword() {
+  async function updatePassword() {
     setError('');
     setNotice('');
-    if (!email.trim() || !email.includes('@')) {
-      setError('Enter your email address first, then tap Forgot password.');
+
+    if (newPassword.length < 6) {
+      setError('Your new password must be at least 6 characters.');
       return;
     }
+    if (newPassword !== confirmPassword) {
+      setError('The new passwords do not match.');
+      return;
+    }
+
     setBusy(true);
     try {
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
-      if (resetError) throw resetError;
-      setNotice('If an account exists for this email, a password reset link has been sent. Check your inbox.');
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!session) {
+        throw new Error('To change your password without an email or verification code, you must already be signed in to this account. Sign in first, then update your password from your account settings.');
+      }
+      if (session.user.email?.toLowerCase() !== email.trim().toLowerCase()) {
+        throw new Error('The email address must match the account currently signed in.');
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      if (updateError) throw updateError;
+      setNotice('Your password has been updated successfully.');
+      setResetMode(false);
+      setNewPassword('');
+      setConfirmPassword('');
+      setPassword('');
     } catch (e: any) {
-      setError(e?.message ?? 'Unable to send the reset link. Please try again.');
+      setError(e?.message ?? 'Unable to update your password. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -108,10 +137,10 @@ export default function Auth() {
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.page}>
       <View style={s.content}>
         <Text style={s.brand}>STREETFIX</Text>
-        <Text style={s.title}>{signup ? 'Create your account' : 'Welcome back'}</Text>
+        <Text style={s.title}>{resetMode ? 'Set a new password' : signup ? 'Create your account' : 'Welcome back'}</Text>
         <Text style={s.copy}>Help your community report and resolve local infrastructure problems.</Text>
 
-        {signup && (
+        {!resetMode && signup && (
           <TextInput
             style={s.input}
             placeholder="Full name"
@@ -131,17 +160,36 @@ export default function Auth() {
           onChangeText={value => { setEmail(value); setError(''); }}
           editable={!busy}
         />
-        <TextInput
+        {!resetMode && <TextInput
           style={s.input}
           placeholder="Password (minimum 6 characters)"
           secureTextEntry
           value={password}
           onChangeText={value => { setPassword(value); setError(''); }}
           editable={!busy}
-        />
+        />}
 
-        {!signup && (
-          <Pressable onPress={resetPassword} disabled={busy} hitSlop={8} style={s.forgotWrap}>
+        {resetMode && <>
+          <TextInput
+            style={s.input}
+            placeholder="New password (minimum 6 characters)"
+            secureTextEntry
+            value={newPassword}
+            onChangeText={value => { setNewPassword(value); setError(''); }}
+            editable={!busy}
+          />
+          <TextInput
+            style={s.input}
+            placeholder="Confirm new password"
+            secureTextEntry
+            value={confirmPassword}
+            onChangeText={value => { setConfirmPassword(value); setError(''); }}
+            editable={!busy}
+          />
+        </>}
+
+        {!signup && !resetMode && (
+          <Pressable onPress={() => { setError(''); setNotice(''); setResetMode(true); }} disabled={busy} hitSlop={8} style={s.forgotWrap}>
             <Text style={s.forgot}>Forgot password?</Text>
           </Pressable>
         )}
@@ -155,11 +203,11 @@ export default function Auth() {
           disabled={busy}
           accessibilityRole="button"
         >
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>{signup ? 'Create account' : 'Sign in'}</Text>}
+          {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>{resetMode ? 'Update password' : signup ? 'Create account' : 'Sign in'}</Text>}
         </Pressable>
 
-        <Pressable onPress={switchMode} disabled={busy} hitSlop={10} style={s.toggleButton} accessibilityRole="button">
-          <Text style={s.toggle}>{signup ? 'Already have an account? Sign in' : 'New to StreetFix? Create an account'}</Text>
+        <Pressable onPress={() => { if (resetMode) { setResetMode(false); setNewPassword(''); setConfirmPassword(''); setError(''); setNotice(''); } else switchMode(); }} disabled={busy} hitSlop={10} style={s.toggleButton} accessibilityRole="button">
+          <Text style={s.toggle}>{resetMode ? 'Back to sign in' : signup ? 'Already have an account? Sign in' : 'New to StreetFix? Create an account'}</Text>
         </Pressable>
       </View>
     </KeyboardAvoidingView>
