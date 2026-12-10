@@ -1,6 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, Alert, ScrollView, ImageBackground, Animated } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { supabase } from '@/lib/supabase';
@@ -21,9 +20,8 @@ export default function NewReport() {
   const [address,setAddress]=useState('');
   const [lga,setLga]=useState('');
   const [busy,setBusy]=useState(false);
-  const [locationStatus,setLocationStatus]=useState('Add your location');
   const appear=useRef(new Animated.Value(0)).current;
-  useState(() => { Animated.timing(appear,{toValue:1,duration:650,useNativeDriver:true}).start(); return 0; });
+  useEffect(() => { Animated.timing(appear,{toValue:1,duration:650,useNativeDriver:true}).start(); }, [appear]);
 
   async function submit() {
     if(description.trim().length<10){Alert.alert('Add a little more detail','Please describe the issue in at least 10 characters.');return;}
