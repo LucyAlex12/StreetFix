@@ -5,10 +5,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
 
 const categories = [
-  { name: 'Potholes', icon: 'car-sport-outline' as const, image: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=700&q=85' },
-  { name: 'Waste', icon: 'trash-outline' as const, image: 'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?w=700&q=85' },
-  { name: 'Drainage', icon: 'water-outline' as const, image: 'https://images.unsplash.com/photo-1541919329513-35f7af297129?w=700&q=85' },
-  { name: 'Street lights', icon: 'bulb-outline' as const, image: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=700&q=85' },
+  { name: 'Potholes', icon: 'car-sport-outline' as const, image: 'https://upload.wikimedia.org/wikipedia/commons/f/f9/A_mud_filled_pothole_on_a_road_in_Lagos%2C_Nigeria.jpg' },
+  { name: 'Waste', icon: 'trash-outline' as const, image: 'https://upload.wikimedia.org/wikipedia/commons/c/ce/Mushin_Market%2C_Lagos-Nigeria.jpg' },
+  { name: 'Drainage', icon: 'water-outline' as const, image: 'https://upload.wikimedia.org/wikipedia/commons/4/45/Flooded_road_in_Lagos.jpg' },
+  { name: 'Street lights', icon: 'bulb-outline' as const, image: 'https://upload.wikimedia.org/wikipedia/commons/8/87/Street_view_of_Lagos_street_.jpg' },
 ];
 
 export default function Home() {
@@ -43,7 +43,7 @@ export default function Home() {
       </View>
 
       <Animated.View style={{ opacity: fade, transform: [{ translateY: rise }] }}>
-        <ImageBackground source={{ uri: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=1400&q=90' }} imageStyle={s.heroImage} style={s.hero}>
+        <ImageBackground source={{ uri: 'https://upload.wikimedia.org/wikipedia/commons/c/ce/Mushin_Market%2C_Lagos-Nigeria.jpg' }} imageStyle={s.heroImage} style={s.hero}>
           <View style={s.heroShade} />
           <View style={s.heroContent}>
             <View style={s.heroPill}><Ionicons name="megaphone-outline" size={13} color="#fff" /><Text style={s.heroPillText}>MAKE YOUR AREA BETTER</Text></View>
