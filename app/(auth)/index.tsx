@@ -1,270 +1,47 @@
-import { useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ImageBackground, Animated, ScrollView } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 
 export default function Auth() {
-  const router = useRouter();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [signup, setSignup] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [resetMode, setResetMode] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [resetOtp, setResetOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
+ const router=useRouter();
+ const[email,setEmail]=useState('');const[password,setPassword]=useState('');const[name,setName]=useState('');const[signup,setSignup]=useState(false);const[busy,setBusy]=useState(false);const[error,setError]=useState('');const[notice,setNotice]=useState('');const[resetMode,setResetMode]=useState(false);const[newPassword,setNewPassword]=useState('');const[confirmPassword,setConfirmPassword]=useState('');const[resetOtp,setResetOtp]=useState('');const[otpSent,setOtpSent]=useState(false);
+ const fade=useRef(new Animated.Value(0)).current;const slide=useRef(new Animated.Value(22)).current;
+ useEffect(()=>{const{data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{if(session)router.replace('/(tabs)');});Animated.parallel([Animated.timing(fade,{toValue:1,duration:750,useNativeDriver:true}),Animated.spring(slide,{toValue:0,friction:8,useNativeDriver:true})]).start();return()=>subscription.unsubscribe();},[router]);
+ function switchMode(){setError('');setNotice('');setResetMode(false);setNewPassword('');setConfirmPassword('');setResetOtp('');setOtpSent(false);setSignup(v=>!v);}
+ async function submit(){if(resetMode){if(!otpSent)await sendRecoveryCode();else await updatePassword();return;}setError('');setNotice('');if(!email.trim()||!email.includes('@')){setError('Enter a valid email address.');return;}if(password.length<6){setError('Your password must be at least 6 characters.');return;}if(signup&&!name.trim()){setError('Please enter your full name.');return;}setBusy(true);try{if(signup){const{data,error:authError}=await supabase.auth.signUp({email:email.trim().toLowerCase(),password,options:{data:{full_name:name.trim()}}});if(authError)throw authError;if(data.session){router.replace('/(tabs)');return;}setNotice('Your account request was received, but email confirmation is still enabled in the Supabase project.');}else{const{data,error:authError}=await supabase.auth.signInWithPassword({email:email.trim().toLowerCase(),password});if(authError)throw authError;if(data.session){router.replace('/(tabs)');return;}setError('Sign-in did not return a session. Please try again.');}}catch(e:any){const message=String(e?.message??'Please try again.');if(message.toLowerCase().includes('invalid login credentials'))setError('Email or password is incorrect. Check both details, or use Forgot password to reset it.');else if(message.toLowerCase().includes('already registered'))setError('An account with this email already exists. Switch to Sign in, or reset your password.');else if(message.toLowerCase().includes('rate limit'))setError('Too many attempts. Please wait a minute and try again.');else setError(message);}finally{setBusy(false);}}
+ async function sendRecoveryCode(){setError('');setNotice('');if(!email.trim()||!email.includes('@')){setError('Enter the email address linked to your account.');return;}setBusy(true);try{const{error:recoveryError}=await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());if(recoveryError)throw recoveryError;setOtpSent(true);setNotice('If an account exists for this email, a password reset code has been sent. Check your inbox.');}catch(e:any){setError(e?.message??'Unable to send a reset code. Please try again.');}finally{setBusy(false);}}
+ async function updatePassword(){setError('');setNotice('');if(!/^\d{6}$/.test(resetOtp.trim())){setError('Enter the 6-digit code sent to your email.');return;}if(newPassword.length<6){setError('Your new password must be at least 6 characters.');return;}if(newPassword!==confirmPassword){setError('The new passwords do not match.');return;}setBusy(true);try{const{error:verifyError}=await supabase.auth.verifyOtp({email:email.trim().toLowerCase(),token:resetOtp.trim(),type:'recovery'});if(verifyError)throw verifyError;const{error:updateError}=await supabase.auth.updateUser({password:newPassword});if(updateError)throw updateError;setNotice('Your password has been updated successfully. You can now sign in.');setResetMode(false);setOtpSent(false);setResetOtp('');setNewPassword('');setConfirmPassword('');setPassword('');}catch(e:any){setError(e?.message??'Unable to update your password. Check the code and try again.');}finally{setBusy(false);}}
 
-  useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) router.replace('/(tabs)');
-    });
-    return () => subscription.unsubscribe();
-  }, [router]);
-
-  function switchMode() {
-    setError('');
-    setNotice('');
-    setResetMode(false);
-    setNewPassword('');
-    setConfirmPassword('');
-    setResetOtp('');
-    setOtpSent(false);
-    setSignup(value => !value);
-  }
-
-  async function submit() {
-    if (resetMode) {
-      if (!otpSent) await sendRecoveryCode();
-      else await updatePassword();
-      return;
-    }
-    setError('');
-    setNotice('');
-
-    if (!email.trim() || !email.includes('@')) {
-      setError('Enter a valid email address.');
-      return;
-    }
-    if (password.length < 6) {
-      setError('Your password must be at least 6 characters.');
-      return;
-    }
-    if (signup && !name.trim()) {
-      setError('Please enter your full name.');
-      return;
-    }
-
-    setBusy(true);
-    try {
-      if (signup) {
-        const { data, error: authError } = await supabase.auth.signUp({
-          email: email.trim().toLowerCase(),
-          password,
-          options: { data: { full_name: name.trim() } },
-        });
-        if (authError) throw authError;
-        if (data.session) {
-          router.replace('/(tabs)');
-          return;
-        }
-        setNotice('Your account request was received, but Supabase is still requiring email confirmation. Confirm email must be switched off in the Supabase project settings before new accounts can sign in without email verification.');
-      } else {
-        const { data, error: authError } = await supabase.auth.signInWithPassword({
-          email: email.trim().toLowerCase(),
-          password,
-        });
-        if (authError) throw authError;
-        if (data.session) {
-          router.replace('/(tabs)');
-          return;
-        }
-        setError('Sign-in did not return a session. Please try again.');
-      }
-    } catch (e: any) {
-      const message = String(e?.message ?? 'Please try again.');
-      if (message.toLowerCase().includes('invalid login credentials')) {
-        setError('Email or password is incorrect. Check both details, or use “Forgot password?” to reset your password.');
-      } else if (message.toLowerCase().includes('already registered')) {
-        setError('An account with this email already exists. Switch to Sign in, or reset your password.');
-      } else if (message.toLowerCase().includes('rate limit')) {
-        setError('Too many attempts in a short time. Please wait a minute and try again.');
-      } else {
-        setError(message);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function sendRecoveryCode() {
-    setError('');
-    setNotice('');
-    if (!email.trim() || !email.includes('@')) {
-      setError('Enter the email address linked to your account.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
-      if (recoveryError) throw recoveryError;
-      setOtpSent(true);
-      setNotice('If an account exists for this email, a password reset code has been sent. Check your inbox.');
-    } catch (e: any) {
-      setError(e?.message ?? 'Unable to send a reset code. Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function updatePassword() {
-    setError('');
-    setNotice('');
-    if (!/^\\d{6}$/.test(resetOtp.trim())) {
-      setError('Enter the 6-digit code sent to your email.');
-      return;
-    }
-    if (newPassword.length < 6) {
-      setError('Your new password must be at least 6 characters.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError('The new passwords do not match.');
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const { error: verifyError } = await supabase.auth.verifyOtp({
-        email: email.trim().toLowerCase(),
-        token: resetOtp.trim(),
-        type: 'recovery',
-      });
-      if (verifyError) throw verifyError;
-
-      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
-      if (updateError) throw updateError;
-      setNotice('Your password has been updated successfully. You can now sign in.');
-      setResetMode(false);
-      setOtpSent(false);
-      setResetOtp('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setPassword('');
-    } catch (e: any) {
-      setError(e?.message ?? 'Unable to update your password. Check the code and try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.page}>
-      <View style={s.content}>
-        <Text style={s.brand}>STREETFIX</Text>
-        <Text style={s.title}>{resetMode ? 'Set a new password' : signup ? 'Create your account' : 'Welcome back'}</Text>
-        <Text style={s.copy}>Help your community report and resolve local infrastructure problems.</Text>
-
-        {!resetMode && signup && (
-          <TextInput
-            style={s.input}
-            placeholder="Full name"
-            value={name}
-            onChangeText={value => { setName(value); setError(''); }}
-            autoCapitalize="words"
-            editable={!busy}
-          />
-        )}
-        <TextInput
-          style={s.input}
-          placeholder="Email address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="email-address"
-          value={email}
-          onChangeText={value => { setEmail(value); setError(''); }}
-          editable={!busy}
-        />
-        {!resetMode && <TextInput
-          style={s.input}
-          placeholder="Password (minimum 6 characters)"
-          secureTextEntry
-          value={password}
-          onChangeText={value => { setPassword(value); setError(''); }}
-          editable={!busy}
-        />}
-
-        {resetMode && otpSent && <TextInput
-          style={s.input}
-          placeholder="6-digit email verification code"
-          keyboardType="number-pad"
-          value={resetOtp}
-          onChangeText={value => { setResetOtp(value); setError(''); }}
-          editable={!busy}
-        />}
-        {resetMode && otpSent && <>
-          <TextInput
-            style={s.input}
-            placeholder="New password (minimum 6 characters)"
-            secureTextEntry
-            value={newPassword}
-            onChangeText={value => { setNewPassword(value); setError(''); }}
-            editable={!busy}
-          />
-          <TextInput
-            style={s.input}
-            placeholder="Confirm new password"
-            secureTextEntry
-            value={confirmPassword}
-            onChangeText={value => { setConfirmPassword(value); setError(''); }}
-            editable={!busy}
-          />
-        </>}
-
-        {!signup && !resetMode && (
-          <Pressable onPress={() => { setError(''); setNotice(''); setResetMode(true); }} disabled={busy} hitSlop={8} style={s.forgotWrap}>
-            <Text style={s.forgot}>Forgot password?</Text>
-          </Pressable>
-        )}
-
-        {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-        {!!notice && <Text accessibilityRole="status" style={s.notice}>{notice}</Text>}
-
-        <Pressable
-          style={({ pressed }) => [s.button, (busy || pressed) && s.buttonPressed, busy && s.disabled]}
-          onPress={submit}
-          disabled={busy}
-          accessibilityRole="button"
-        >
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>{resetMode ? (otpSent ? 'Update password' : 'Send reset code') : signup ? 'Create account' : 'Sign in'}</Text>}
-        </Pressable>
-
-        <Pressable onPress={() => { if (resetMode) { setResetMode(false); setOtpSent(false); setResetOtp(''); setNewPassword(''); setConfirmPassword(''); setError(''); setNotice(''); } else switchMode(); }} disabled={busy} hitSlop={10} style={s.toggleButton} accessibilityRole="button">
-          <Text style={s.toggle}>{resetMode ? 'Back to sign in' : signup ? 'Already have an account? Sign in' : 'New to StreetFix? Create an account'}</Text>
-        </Pressable>
-      </View>
-    </KeyboardAvoidingView>
-  );
+ return <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={s.page}>
+  <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+   <ImageBackground source={{uri:'https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=1400&q=90'}} imageStyle={s.heroImage} style={s.hero}>
+    <View style={s.heroShade}/>
+    <View style={s.heroTop}><View style={s.brandMark}><Ionicons name="location" size={20} color="#1457D9"/></View><Text style={s.brand}>STREETFIX</Text></View>
+    <View style={s.heroText}><Text style={s.heroEyebrow}>YOUR COMMUNITY. YOUR VOICE.</Text><Text style={s.heroTitle}>Better streets{ '\n' }start with us.</Text><Text style={s.heroCopy}>Together, we can make our neighbourhoods safer, cleaner and stronger.</Text></View>
+    <View style={s.heroDots}><View style={s.dotActive}/><View style={s.dot}/><View style={s.dot}/></View>
+   </ImageBackground>
+   <Animated.View style={[s.formCard,{opacity:fade,transform:[{translateY:slide}]}]}>
+    <Text style={s.formEyebrow}>{resetMode?'ACCOUNT RECOVERY':signup?'JOIN THE MOVEMENT':'WELCOME BACK'}</Text>
+    <Text style={s.title}>{resetMode?'Set a new password':signup?'Create your account':'Sign in'}</Text>
+    <Text style={s.copy}>{resetMode?'We will help you get back into your account securely.':signup?'Create an account and help improve the places we share.':'Sign in to report issues and track the change you are creating.'}</Text>
+    {!resetMode&&signup&&<View style={s.field}><Ionicons name="person-outline" size={18} color="#8A98AC"/><TextInput style={s.input} placeholder="Full name" placeholderTextColor="#A0AABC" value={name} onChangeText={v=>{setName(v);setError('');}} autoCapitalize="words" editable={!busy}/></View>}
+    <View style={s.field}><Ionicons name="mail-outline" size={18} color="#8A98AC"/><TextInput style={s.input} placeholder="Email address" placeholderTextColor="#A0AABC" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" value={email} onChangeText={v=>{setEmail(v);setError('');}} editable={!busy}/></View>
+    {!resetMode&&<View style={s.field}><Ionicons name="lock-closed-outline" size={18} color="#8A98AC"/><TextInput style={s.input} placeholder="Password (minimum 6 characters)" placeholderTextColor="#A0AABC" secureTextEntry value={password} onChangeText={v=>{setPassword(v);setError('');}} editable={!busy}/></View>}
+    {resetMode&&otpSent&&<><View style={s.field}><Ionicons name="keypad-outline" size={18} color="#8A98AC"/><TextInput style={s.input} placeholder="6-digit email verification code" placeholderTextColor="#A0AABC" keyboardType="number-pad" value={resetOtp} onChangeText={v=>{setResetOtp(v);setError('');}} editable={!busy}/></View><View style={s.field}><Ionicons name="lock-closed-outline" size={18} color="#8A98AC"/><TextInput style={s.input} placeholder="New password" placeholderTextColor="#A0AABC" secureTextEntry value={newPassword} onChangeText={v=>{setNewPassword(v);setError('');}} editable={!busy}/></View><View style={s.field}><Ionicons name="shield-checkmark-outline" size={18} color="#8A98AC"/><TextInput style={s.input} placeholder="Confirm new password" placeholderTextColor="#A0AABC" secureTextEntry value={confirmPassword} onChangeText={v=>{setConfirmPassword(v);setError('');}} editable={!busy}/></View></>}
+    {!signup&&!resetMode&&<Pressable onPress={()=>{setError('');setNotice('');setResetMode(true);}} disabled={busy} style={s.forgot}><Text style={s.forgotText}>Forgot password?</Text></Pressable>}
+    {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    {!!notice&&<Text accessibilityRole="status" style={s.notice}>{notice}</Text>}
+    <Pressable style={({pressed})=>[s.button,(busy||pressed)&&{opacity:.82}]} onPress={submit} disabled={busy}>{busy?<ActivityIndicator color="#fff"/>:<><Text style={s.buttonText}>{resetMode?(otpSent?'Update password':'Send reset code'):signup?'Create account':'Sign in to StreetFix'}</Text><Ionicons name="arrow-forward" size={17} color="#fff"/></>}</Pressable>
+    <Pressable onPress={()=>{if(resetMode){setResetMode(false);setOtpSent(false);setResetOtp('');setNewPassword('');setConfirmPassword('');setError('');setNotice('');}else switchMode();}} disabled={busy} style={s.toggle}><Text style={s.toggleText}>{resetMode?'Back to sign in':signup?'Already have an account? Sign in':'New to StreetFix? Create an account'}</Text></Pressable>
+   </Animated.View>
+   <Text style={s.bottomNote}><Ionicons name="shield-checkmark-outline" size={12} color="#96A3B5"/> A better community begins with all of us.</Text>
+  </ScrollView>
+ </KeyboardAvoidingView>;
 }
 
-const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#f5f8f5', justifyContent: 'center', padding: 24 },
-  content: { gap: 16, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  brand: { color: '#16845b', fontWeight: '900', letterSpacing: 3 },
-  title: { fontSize: 32, fontWeight: '900', color: '#14251d' },
-  copy: { fontSize: 15, lineHeight: 22, color: '#64736b', marginBottom: 12 },
-  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#dce5de', borderRadius: 12, padding: 15, fontSize: 16, color: '#14251d' },
-  forgotWrap: { alignSelf: 'flex-end', paddingVertical: 4 },
-  forgot: { color: '#16845b', fontWeight: '700' },
-  error: { color: '#b42318', backgroundColor: '#fff0ee', borderWidth: 1, borderColor: '#ffd2cc', borderRadius: 10, padding: 12, lineHeight: 20 },
-  notice: { color: '#176b4a', backgroundColor: '#eaf6ef', borderWidth: 1, borderColor: '#cce8d6', borderRadius: 10, padding: 12, lineHeight: 20 },
-  button: { backgroundColor: '#16845b', padding: 17, borderRadius: 13, alignItems: 'center', justifyContent: 'center', minHeight: 56, marginTop: 8 },
-  buttonPressed: { opacity: 0.85 },
-  disabled: { opacity: 0.65 },
-  buttonText: { color: '#fff', fontWeight: '800' },
-  toggleButton: { paddingVertical: 12, paddingHorizontal: 8, minHeight: 44, justifyContent: 'center' },
-  toggle: { color: '#16845b', fontWeight: '700', textAlign: 'center' },
+const s=StyleSheet.create({
+ page:{flex:1,backgroundColor:'#F4F7FC'},scroll:{paddingBottom:24},hero:{height:300,backgroundColor:'#18345F',padding:24,justifyContent:'space-between',overflow:'hidden'},heroImage:{},heroShade:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(8,25,50,.62)'},heroTop:{flexDirection:'row',alignItems:'center',gap:10},brandMark:{width:38,height:38,borderRadius:13,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'},brand:{fontSize:15,fontWeight:'900',letterSpacing:2.6,color:'#fff'},heroText:{marginTop:24},heroEyebrow:{fontSize:9,fontWeight:'900',letterSpacing:1.8,color:'#DCE8FF',marginBottom:10},heroTitle:{fontSize:37,lineHeight:40,fontWeight:'900',color:'#fff',letterSpacing:-.7},heroCopy:{fontSize:12,lineHeight:19,color:'rgba(255,255,255,.82)',maxWidth:290,marginTop:9},heroDots:{flexDirection:'row',gap:5},dotActive:{width:22,height:5,borderRadius:5,backgroundColor:'#fff'},dot:{width:5,height:5,borderRadius:5,backgroundColor:'rgba(255,255,255,.5)'},
+ formCard:{backgroundColor:'#fff',marginHorizontal:16,marginTop:-25,borderRadius:22,padding:22,borderWidth:1,borderColor:'#E8EDF5',shadowColor:'#152A49',shadowOpacity:.09,shadowRadius:18,shadowOffset:{width:0,height:7},elevation:5},formEyebrow:{fontSize:9,fontWeight:'900',letterSpacing:1.5,color:'#1457D9'},title:{fontSize:27,fontWeight:'900',color:'#142541',marginTop:5},copy:{fontSize:12,lineHeight:18,color:'#8290A5',marginTop:5,marginBottom:17},field:{height:51,backgroundColor:'#F7F9FC',borderWidth:1,borderColor:'#E8EDF4',borderRadius:12,paddingHorizontal:13,flexDirection:'row',alignItems:'center',gap:10,marginBottom:10},input:{flex:1,fontSize:12,color:'#172944',paddingVertical:10},forgot:{alignSelf:'flex-end',paddingVertical:7},forgotText:{fontSize:11,fontWeight:'900',color:'#1457D9'},error:{fontSize:11,lineHeight:17,color:'#B42318',backgroundColor:'#FFF0EE',padding:11,borderRadius:10,marginVertical:8},notice:{fontSize:11,lineHeight:17,color:'#176B4A',backgroundColor:'#EAF6EF',padding:11,borderRadius:10,marginVertical:8},button:{height:52,backgroundColor:'#1457D9',borderRadius:13,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:11,marginTop:8,shadowColor:'#1457D9',shadowOpacity:.2,shadowRadius:10,shadowOffset:{width:0,height:5},elevation:3},buttonText:{fontSize:13,fontWeight:'900',color:'#fff'},toggle:{paddingVertical:16,alignItems:'center'},toggleText:{fontSize:11,fontWeight:'800',color:'#1457D9'},bottomNote:{textAlign:'center',fontSize:10,color:'#98A4B5',marginTop:17}
 });
