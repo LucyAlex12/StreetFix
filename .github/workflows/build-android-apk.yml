@@ -37,6 +37,10 @@ jobs:
       - name: Generate native Android project
         run: CI=1 npx expo prebuild --platform android
 
+      - name: Inspect resolved Expo Android modules
+        run: npx expo-modules-autolinking resolve --platform android --json
+        continue-on-error: true
+
       - name: Build release APK with embedded JavaScript
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon
