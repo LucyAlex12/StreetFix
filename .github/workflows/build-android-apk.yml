@@ -43,7 +43,18 @@ jobs:
 
       - name: Build release APK with embedded JavaScript
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Gradle build attempt $attempt of 4"
+            if ./gradlew assembleRelease --no-daemon; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              echo "Gradle build failed; waiting before retry..."
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
