@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, FlatList, StyleSheet, RefreshControl, Image, Animated, Pressable } from 'react-native';
 import { useFocusEffect, Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,7 +13,7 @@ const visuals:Record<string,string>={
 };
 function ReportCard({item,index}:{item:any,index:number}){
  const y=useRef(new Animated.Value(18)).current;const opacity=useRef(new Animated.Value(0)).current;
- useState(()=>{Animated.parallel([Animated.spring(y,{toValue:0,delay:index*70,useNativeDriver:true}),Animated.timing(opacity,{toValue:1,duration:450,delay:index*70,useNativeDriver:true})]).start();return 0;});
+ useEffect(()=>{Animated.parallel([Animated.spring(y,{toValue:0,delay:index*70,useNativeDriver:true}),Animated.timing(opacity,{toValue:1,duration:450,delay:index*70,useNativeDriver:true})]).start();},[index,opacity,y]);
  const status=String(item.status??'Submitted');const resolved=status.toLowerCase().includes('resolv')||status.toLowerCase().includes('clos');
  return <Animated.View style={{opacity,transform:[{translateY:y}]}}><View style={s.card}>
   <Image source={{uri:visuals[item.category]??visuals['Road Damage']}} style={s.thumb}/>
