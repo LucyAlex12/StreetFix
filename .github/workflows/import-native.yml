@@ -3,7 +3,7 @@ name: Import StreetFix native source
 on:
   push:
     paths:
-      - StreetFixNative.zip.part07
+      - StreetFixNative.zip.part06
 
 permissions:
   contents: write
