@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 
@@ -10,6 +10,8 @@ export default function Auth() {
   const [name, setName] = useState('');
   const [signup, setSignup] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -18,43 +20,85 @@ export default function Auth() {
     return () => subscription.unsubscribe();
   }, [router]);
 
+  function switchMode() {
+    setError('');
+    setNotice('');
+    setSignup(value => !value);
+  }
+
   async function submit() {
-    if (!email.trim() || password.length < 6) {
-      Alert.alert('Check your details', 'Enter an email and a password with at least 6 characters.');
+    setError('');
+    setNotice('');
+
+    if (!email.trim() || !email.includes('@')) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Your password must be at least 6 characters.');
       return;
     }
     if (signup && !name.trim()) {
-      Alert.alert('Add your name', 'Please enter your full name to create an account.');
+      setError('Please enter your full name.');
       return;
     }
 
     setBusy(true);
     try {
       if (signup) {
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
+        const { data, error: authError } = await supabase.auth.signUp({
+          email: email.trim().toLowerCase(),
           password,
           options: { data: { full_name: name.trim() } },
         });
-        if (error) throw error;
+        if (authError) throw authError;
         if (data.session) {
           router.replace('/(tabs)');
-        } else {
-          Alert.alert(
-            'Account created',
-            'Your account was created, but this Supabase project is still asking for email confirmation. Please disable Confirm email in Supabase Auth settings, then try signing in.'
-          );
+          return;
         }
+        setNotice('Your account request was received, but Supabase is still requiring email confirmation. Confirm email must be switched off in the Supabase project settings before new accounts can sign in without email verification.');
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+        const { data, error: authError } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
           password,
         });
-        if (error) throw error;
-        if (data.session) router.replace('/(tabs)');
+        if (authError) throw authError;
+        if (data.session) {
+          router.replace('/(tabs)');
+          return;
+        }
+        setError('Sign-in did not return a session. Please try again.');
       }
     } catch (e: any) {
-      Alert.alert('Authentication failed', e?.message ?? 'Please try again.');
+      const message = String(e?.message ?? 'Please try again.');
+      if (message.toLowerCase().includes('invalid login credentials')) {
+        setError('Email or password is incorrect. Check both details, or use “Forgot password?” to reset your password.');
+      } else if (message.toLowerCase().includes('already registered')) {
+        setError('An account with this email already exists. Switch to Sign in, or reset your password.');
+      } else if (message.toLowerCase().includes('rate limit')) {
+        setError('Too many attempts in a short time. Please wait a minute and try again.');
+      } else {
+        setError(message);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resetPassword() {
+    setError('');
+    setNotice('');
+    if (!email.trim() || !email.includes('@')) {
+      setError('Enter your email address first, then tap Forgot password.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+      if (resetError) throw resetError;
+      setNotice('If an account exists for this email, a password reset link has been sent. Check your inbox.');
+    } catch (e: any) {
+      setError(e?.message ?? 'Unable to send the reset link. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -66,13 +110,55 @@ export default function Auth() {
         <Text style={s.brand}>STREETFIX</Text>
         <Text style={s.title}>{signup ? 'Create your account' : 'Welcome back'}</Text>
         <Text style={s.copy}>Help your community report and resolve local infrastructure problems.</Text>
-        {signup && <TextInput style={s.input} placeholder="Full name" value={name} onChangeText={setName} />}
-        <TextInput style={s.input} placeholder="Email address" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-        <TextInput style={s.input} placeholder="Password (minimum 6 characters)" secureTextEntry value={password} onChangeText={setPassword} />
-        <Pressable style={[s.button, busy && s.disabled]} onPress={submit} disabled={busy}>
-          <Text style={s.buttonText}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}</Text>
+
+        {signup && (
+          <TextInput
+            style={s.input}
+            placeholder="Full name"
+            value={name}
+            onChangeText={value => { setName(value); setError(''); }}
+            autoCapitalize="words"
+            editable={!busy}
+          />
+        )}
+        <TextInput
+          style={s.input}
+          placeholder="Email address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          value={email}
+          onChangeText={value => { setEmail(value); setError(''); }}
+          editable={!busy}
+        />
+        <TextInput
+          style={s.input}
+          placeholder="Password (minimum 6 characters)"
+          secureTextEntry
+          value={password}
+          onChangeText={value => { setPassword(value); setError(''); }}
+          editable={!busy}
+        />
+
+        {!signup && (
+          <Pressable onPress={resetPassword} disabled={busy} hitSlop={8} style={s.forgotWrap}>
+            <Text style={s.forgot}>Forgot password?</Text>
+          </Pressable>
+        )}
+
+        {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+        {!!notice && <Text accessibilityRole="status" style={s.notice}>{notice}</Text>}
+
+        <Pressable
+          style={({ pressed }) => [s.button, (busy || pressed) && s.buttonPressed, busy && s.disabled]}
+          onPress={submit}
+          disabled={busy}
+          accessibilityRole="button"
+        >
+          {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>{signup ? 'Create account' : 'Sign in'}</Text>}
         </Pressable>
-        <Pressable onPress={() => setSignup(!signup)} disabled={busy}>
+
+        <Pressable onPress={switchMode} disabled={busy} hitSlop={10} style={s.toggleButton} accessibilityRole="button">
           <Text style={s.toggle}>{signup ? 'Already have an account? Sign in' : 'New to StreetFix? Create an account'}</Text>
         </Pressable>
       </View>
@@ -82,13 +168,19 @@ export default function Auth() {
 
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#f5f8f5', justifyContent: 'center', padding: 24 },
-  content: { gap: 16 },
+  content: { gap: 16, width: '100%', maxWidth: 480, alignSelf: 'center' },
   brand: { color: '#16845b', fontWeight: '900', letterSpacing: 3 },
   title: { fontSize: 32, fontWeight: '900', color: '#14251d' },
   copy: { fontSize: 15, lineHeight: 22, color: '#64736b', marginBottom: 12 },
-  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#dce5de', borderRadius: 12, padding: 15, fontSize: 16 },
-  button: { backgroundColor: '#16845b', padding: 17, borderRadius: 13, alignItems: 'center', marginTop: 8 },
+  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#dce5de', borderRadius: 12, padding: 15, fontSize: 16, color: '#14251d' },
+  forgotWrap: { alignSelf: 'flex-end', paddingVertical: 4 },
+  forgot: { color: '#16845b', fontWeight: '700' },
+  error: { color: '#b42318', backgroundColor: '#fff0ee', borderWidth: 1, borderColor: '#ffd2cc', borderRadius: 10, padding: 12, lineHeight: 20 },
+  notice: { color: '#176b4a', backgroundColor: '#eaf6ef', borderWidth: 1, borderColor: '#cce8d6', borderRadius: 10, padding: 12, lineHeight: 20 },
+  button: { backgroundColor: '#16845b', padding: 17, borderRadius: 13, alignItems: 'center', justifyContent: 'center', minHeight: 56, marginTop: 8 },
+  buttonPressed: { opacity: 0.85 },
   disabled: { opacity: 0.65 },
   buttonText: { color: '#fff', fontWeight: '800' },
-  toggle: { color: '#16845b', fontWeight: '700', textAlign: 'center', marginTop: 8 },
+  toggleButton: { paddingVertical: 12, paddingHorizontal: 8, minHeight: 44, justifyContent: 'center' },
+  toggle: { color: '#16845b', fontWeight: '700', textAlign: 'center' },
 });
