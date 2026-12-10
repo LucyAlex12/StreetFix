@@ -16,7 +16,7 @@ export default function Auth() {
 
  return <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={s.page}>
   <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-   <ImageBackground source={{uri:'https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=1400&q=90'}} imageStyle={s.heroImage} style={s.hero}>
+   <ImageBackground source={{uri:'https://upload.wikimedia.org/wikipedia/commons/c/ce/Mushin_Market%2C_Lagos-Nigeria.jpg'}} imageStyle={s.heroImage} style={s.hero}>
     <View style={s.heroShade}/>
     <View style={s.heroTop}><View style={s.brandMark}><Ionicons name="location" size={20} color="#1457D9"/></View><Text style={s.brand}>STREETFIX</Text></View>
     <View style={s.heroText}><Text style={s.heroEyebrow}>YOUR COMMUNITY. YOUR VOICE.</Text><Text style={s.heroTitle}>Better streets{ '\n' }start with us.</Text><Text style={s.heroCopy}>Together, we can make our neighbourhoods safer, cleaner and stronger.</Text></View>
